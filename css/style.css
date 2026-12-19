@@ -63,3 +63,19 @@ nav button.on{border-bottom-color:var(--acc)}
 main{padding:18px 14px 40px}
 .row{flex-wrap:wrap}
 }
+
+.vd-big{font:700 44px/1 "Barlow Condensed",sans-serif}
+.k-keep{color:var(--acc)}.k-recycle{color:#3fb8a8}.k-sell{color:var(--ok)}
+.card ul{margin:12px 0;padding-left:20px}
+.tier{display:grid;grid-template-columns:104px 1fr;gap:14px;margin:16px 0;padding:12px;border:1px solid var(--line);background:var(--panel)}
+.tl{display:grid;align-content:start;gap:2px}
+.tl b{font:700 64px/.9 "Barlow Condensed",sans-serif}
+.tl span{font-size:14px;color:var(--mut)}
+.t-S .tl b{color:var(--acc)}.t-A .tl b{color:#d9803a}.t-B .tl b{color:#3fb8a8}.t-C .tl b{color:var(--mut)}
+.tier p{margin:0 0 8px}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.tile{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:6px}
+.tile:hover .ic{border-color:var(--acc)}
+.tile .ic{width:46px;height:46px}
+.tile i{position:absolute;right:2px;bottom:2px;font:700 12px Barlow,sans-serif;font-style:normal;background:var(--bg);padding:0 4px;border-radius:3px}
+@media (max-width:860px){.tier{grid-template-columns:1fr}.tl{grid-template-columns:auto 1fr;align-items:center;gap:10px}.tl b{font-size:44px}}

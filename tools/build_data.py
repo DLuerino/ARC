@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Baja los datos de ARC Raiders (RaidTheory/arcraiders-data) y genera data/game.json y img/*.webp.
 Uso: pip install pillow && python tools/build_data.py"""
-import io, json, subprocess, sys, tempfile, urllib.request
+import io, json, subprocess, sys, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 try:
@@ -53,7 +53,7 @@ def main():
     print('Listando archivos del repo de datos...')
     paths, read = source()
     jf = sorted(p for p in paths if p.endswith('.json') and p.split('/')[0] in ('items', 'hideout', 'quests'))
-    jf += ['bots.json', 'maps.json', 'trades.json']
+    jf += ['bots.json', 'maps.json', 'trades.json', 'projects.json']
     with ThreadPoolExecutor(16) as ex:
         docs = dict(zip(jf, ex.map(lambda p: json.loads(read(p)), jf)))
     grp = lambda d: [docs[p] for p in jf if p.startswith(d + '/')]
@@ -62,7 +62,8 @@ def main():
         k = d['id']
         items[k] = [es(d['name']), d.get('rarity', ''), d.get('value', 0) or 0, d.get('type', ''), d.get('foundIn') or '',
                     d.get('recyclesInto') or {}, d.get('recipe') or None, d.get('craftBench') or None,
-                    d.get('stationLevelRequired') or 0, 1 if d.get('blueprintLocked') else 0]
+                    d.get('stationLevelRequired') or 0, 1 if d.get('blueprintLocked') else 0,
+                    d.get('salvagesInto') or None, 1 if d.get('questItem') else 0, d.get('upgradeCost') or None]
         if f'images/items/{k}.png' in paths:
             want['i'][k] = f'images/items/{k}.png'
     hide = [{'id': d['id'], 'name': es(d['name']), 'levels': [
@@ -89,7 +90,10 @@ def main():
             want['b'][b['id']] = f'images/bots/{b["id"]}.png'
     trades = [[x['itemId'], x['trader'], x['cost']['itemId'], x['cost']['quantity']]
               for x in docs['trades.json'] if isinstance(x.get('cost'), dict)]
-    data = {'items': items, 'hideout': hide, 'quests': quests, 'bots': bots,
+    projects = [{'id': d['id'], 'name': es(d['name']), 'phases': [
+        {'n': f['phase'], 'req': [[r['itemId'], r['quantity']] for r in f.get('requirementItemIds', [])]} for f in d['phases']]}
+        for d in docs['projects.json'] if not d.get('disabled') and (not d.get('endDate') or d['endDate'] > time.time())]
+    data = {'projects': projects, 'items': items, 'hideout': hide, 'quests': quests, 'bots': bots,
             'maps': [{'id': m['id'], 'name': m['name']['en']} for m in maps], 'trades': trades}
     (ROOT / 'data').mkdir(exist_ok=True)
     (ROOT / 'data' / 'game.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

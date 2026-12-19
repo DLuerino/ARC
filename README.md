@@ -15,3 +15,6 @@ Es un sitio estático (HTML, CSS y JS sin build), así que funciona tal cual en 
 ## Notas
 - El progreso se guarda en el navegador de cada uno. Con los botones de la izquierda se copia y pega el progreso entre ustedes.
 - Datos y créditos: RaidTheory/arcraiders-data (ARC Raiders Data, ARC Tracker). Proyecto no afiliado a Embark Studios.
+
+## Guardar o vender
+La pestaña “Guardar o vender” recomienda, con las cuentas a la vista, qué hacer con cada ítem (guardar, reciclar o vender) según tus metas activas, las recetas y el valor de reciclaje. Es una guía automática basada en los datos del juego.
