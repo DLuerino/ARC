@@ -79,3 +79,4 @@ main{padding:18px 14px 40px}
 .tile .ic{width:46px;height:46px}
 .tile i{position:absolute;right:2px;bottom:2px;font:700 12px Barlow,sans-serif;font-style:normal;background:var(--bg);padding:0 4px;border-radius:3px}
 @media (max-width:860px){.tier{grid-template-columns:1fr}.tl{grid-template-columns:auto 1fr;align-items:center;gap:10px}.tl b{font-size:44px}}
+.vd-big.sm{font-size:26px;text-align:right;max-width:11em}

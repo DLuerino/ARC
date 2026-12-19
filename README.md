@@ -18,3 +18,6 @@ Es un sitio estático (HTML, CSS y JS sin build), así que funciona tal cual en 
 
 ## Guardar o vender
 La pestaña “Guardar o vender” recomienda, con las cuentas a la vista, qué hacer con cada ítem (guardar, reciclar o vender) según tus metas activas, las recetas y el valor de reciclaje. Es una guía automática basada en los datos del juego.
+
+## Sobrantes y qué levantar
+En “Guardar o vender”, si tenés más de lo que piden tus metas pendientes (con un colchón para los materiales muy usados), la app te dice cuánto guardar y qué hacer con el resto. “Qué levantar” rankea los ítems por valor por kg, por slot o precio de venta.

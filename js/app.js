@@ -3,7 +3,7 @@ fetch('data/game.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
 const I=D.items,RAR={Common:'Común',Uncommon:'Poco común',Rare:'Raro',Epic:'Épico',Legendary:'Legendario'};
 const nm=id=>I[id]?I[id][0]:id, $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S={names:['Yo','Amigo'],p:[{done:{},act:{},have:{}},{done:{},act:{},have:{}}],view:0,map:'dam_battlegrounds',tab:'obj',sub:'h',slots:['','','','','',''],L:2000,P:50,flt:'all',q:'',vd:''};
+let S={names:['Yo','Amigo'],p:[{done:{},act:{},have:{}},{done:{},act:{},have:{}}],view:0,map:'dam_battlegrounds',tab:'obj',sub:'h',slots:['','','','','',''],L:2000,P:50,flt:'all',q:'',vd:'',rk:'kg',nd:false};
 try{const r=localStorage.getItem('arcduo');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('arcduo',JSON.stringify(S))}catch(e){}};
 const goals=[];
@@ -13,7 +13,7 @@ D.quests.forEach(q=>{if(q.req.length)goals.push({k:'q:'+q.id,g:'q',label:q.name,
 const who=()=>S.view===2?[0,1]:[S.view];
 function needs(){const m={};who().forEach(i=>{const P=S.p[i];goals.forEach(g=>{if(P.act[g.k]&&!P.done[g.k])g.req.forEach(([id,q])=>{const o=m[id]||(m[id]={id,need:0,have:0,for:[]});o.need+=q;if(!o.for.includes(g.label))o.for.push(g.label)})});(P.targets||[]).forEach(t=>Object.entries(I[t.id][6]||{}).forEach(([id,q])=>{const o=m[id]||(m[id]={id,need:0,have:0,for:[]});o.need+=q*t.q;const l='Craftear '+I[t.id][0];if(!o.for.includes(l))o.for.push(l)}));});
 Object.values(m).forEach(o=>who().forEach(i=>o.have+=+S.p[i].have[o.id]||0));return Object.values(m).sort((a,b)=>nm(a.id).localeCompare(nm(b.id)))}
-const tabs={obj:'Objetivos',plan:'Planificador',craft:'Crafteo',dec:'Guardar o vender',eq:'Equipo'};
+const tabs={obj:'Objetivos',plan:'Planificador',craft:'Crafteo',dec:'Guardar o vender',raid:'Qué levantar',eq:'Equipo'};
 function head(){$('#names').innerHTML=S.names.map((n,i)=>`<input type="text" aria-label="Nombre ${i+1}" value="${esc(n)}" data-name="${i}">`).join('');
 $('#nav').innerHTML=Object.entries(tabs).map(([k,v])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${v}</button>`).join('')}
 const viewSeg=()=>`<div class="seg" role="group" aria-label="Ver de quién">${[0,1,2].map(i=>`<button data-view="${i}" class="${S.view===i?'on':''}">${i<2?esc(S.names[i]):'Los dos'}</button>`).join('')}</div>`;
@@ -65,6 +65,7 @@ const TIERS={S:['Guardar ya','Lo piden tus metas activas o es de misión'],A:['G
 const craftUse={},upgUse={};
 Object.keys(I).forEach(k=>{Object.keys(I[k][6]||{}).forEach(i=>(craftUse[i]=craftUse[i]||[]).push(k));Object.keys(I[k][12]||{}).forEach(i=>(upgUse[i]=upgUse[i]||[]).push(k))});
 const valOf=o=>Object.entries(o||{}).reduce((a,[k,q])=>a+(I[k]?I[k][2]:0)*q,0);
+const pendNeed=id=>who().reduce((a,i)=>a+goals.reduce((s,g)=>s+(S.p[i].done[g.k]?0:(g.req.find(r=>r[0]===id)||[0,0])[1]),0)+(S.p[i].targets||[]).reduce((s,t)=>s+((I[t.id][6]||{})[id]||0)*t.q,0),0);
 function verdict(id,NM){const it=I[id],v=it[2],rc=it[5]||{},R=valOf(rc),w=[];
 const act=goals.filter(g=>who().some(i=>S.p[i].act[g.k]&&!S.p[i].done[g.k])&&g.req.some(r=>r[0]===id)),
 pen=goals.filter(g=>who().some(i=>!S.p[i].done[g.k])&&g.req.some(r=>r[0]===id)&&!act.includes(g)),
@@ -72,6 +73,8 @@ cu=(craftUse[id]||[]).length+(upgUse[id]||[]).length,n=NM[id],need=n&&n.need>n.h
 outN=Object.keys(rc).filter(o=>NM[o]&&NM[o].need>NM[o].have);
 const L=a=>esc(a.slice(0,3).map(g=>g.label).join(', '))+(a.length>3?' y '+(a.length-3)+' más':'');
 if(it[11]){w.push('Es un ítem de misión: no lo vendas ni lo recicles.');return{t:'keep',tier:'S',why:w}}
+const K=pendNeed(id),hv=haveOf(id),buf=cu>=3?Math.ceil(K*.5):0;
+if(K>0&&hv>K+buf){const ex=hv-K-buf,rec=R>0&&R>v*1.15;w.push('Tus metas pendientes piden '+K+(buf?' (más '+buf+' de colchón para crafteos)':'')+' y tenés '+hv+': te sobran '+ex+'.');w.push(rec?'Los '+ex+' de más conviene reciclarlos: cada uno rinde ~'+R+' en materiales contra '+v+' de venderlo.':(v>0?'Los '+ex+' de más conviene venderlos a '+v+' cada uno.':'Los de más no valen nada: ignoralos.'));return{t:rec?'recycle':'sell',tier:rec?'B':'C',why:w,split:'Guardá '+(K+buf)+' · '+(rec?'reciclá ':'vendé ')+ex}}
 if(act.length){w.push('Lo piden tus metas activas: '+L(act)+'.');if(need)w.push('Todavía te faltan '+need+'.');return{t:'keep',tier:'S',why:w}}
 if(it[3]==='Blueprint'){w.push('Es un plano: usalo para aprender la receta antes de pensar en venderlo.');return{t:'keep',tier:'A',why:w}}
 if(pen.length){w.push('Lo piden más adelante: '+L(pen)+'. Si no tenés apuro, guardalo.');return{t:'keep',tier:'A',why:w}}
@@ -86,14 +89,22 @@ h+='<h2>¿Qué hago con este ítem?</h2><p class="sub">Escribí un ítem y te di
 h+=`<input type="text" list="dv" placeholder="Buscá un ítem" data-vd style="width:100%"><datalist id="dv">${K.map(k=>`<option value="${esc(I[k][0])}">`).join('')}</datalist><div id="vd">`;
 if(S.vd&&I[S.vd]){const id=S.vd,it=I[id],v=verdict(id,NM),rc=Object.entries(it[5]||{}),sv=Object.entries(it[10]||{}),us=(craftUse[id]||[]).map(k=>I[k][0]),ug=(upgUse[id]||[]).map(k=>I[k][0]);
 const out=o=>o.map(([k,q])=>`<span class="chip tg" style="display:inline-flex">${ic('i',k)}${q}× ${esc(nm(k))}</span>`).join(' ');
-h+=`<div class="card"><div class="tg">${ic('i',id,1)}<div style="flex:1"><b>${esc(it[0])}</b><span class="chip">${RAR[it[1]]||''}</span><span class="chip">${esc(it[3])}</span><br><small>Vale ${it[2]} · en el alijo: ${haveOf(id)}</small></div><div class="vd-big k-${v.t}">${LBL[v.t]}</div></div><ul>${v.why.map(x=>`<li>${x}</li>`).join('')}</ul>`+(rc.length?`<p><b>Reciclar da:</b> ${out(rc)}</p>`:'')+(sv.length?`<p><b>Desmontar da:</b> ${out(sv)}</p>`:'')+(us.length?`<p><small>Se usa para craftear: ${esc(us.slice(0,8).join(', '))}${us.length>8?'…':''}</small></p>`:'')+(ug.length?`<p><small>Se usa para mejorar: ${esc(ug.slice(0,6).join(', '))}</small></p>`:'')+'</div>'}
+h+=`<div class="card"><div class="tg">${ic('i',id,1)}<div style="flex:1"><b>${esc(it[0])}</b><span class="chip">${RAR[it[1]]||''}</span><span class="chip">${esc(it[3])}</span><br><small>Vale ${it[2]} · en el alijo: ${haveOf(id)}</small></div><div class="vd-big k-${v.t}${v.split?' sm':''}">${esc(v.split||LBL[v.t])}</div></div><ul>${v.why.map(x=>`<li>${x}</li>`).join('')}</ul>`+(rc.length?`<p><b>Reciclar da:</b> ${out(rc)}</p>`:'')+(sv.length?`<p><b>Desmontar en raid da (rinde menos):</b> ${out(sv)}</p>`:'')+(us.length?`<p><small>Se usa para craftear: ${esc(us.slice(0,8).join(', '))}${us.length>8?'…':''}</small></p>`:'')+(ug.length?`<p><small>Se usa para mejorar: ${esc(ug.slice(0,6).join(', '))}</small></p>`:'')+'</div>'}
 h+='</div><h2>Tier list de decisión</h2><p class="sub">Todos los ítems según qué conviene hacer con ellos. Tocá uno para ver las cuentas. Se reordena con tus metas.</p>';
 h+=`<div class="seg">${[['all','Todos'],['mine','Solo mi alijo']].map(([k,l])=>`<button data-flt="${k}" class="${S.flt===k?'on':''}">${l}</button>`).join('')}</div><input type="text" placeholder="Filtrar por nombre" value="${esc(S.q)}" data-q>`;
 const q=S.q.trim().toLowerCase(),T={S:[],A:[],B:[],C:[]};
 K.forEach(k=>{if(S.flt==='mine'&&!haveOf(k))return;if(q&&!I[k][0].toLowerCase().includes(q))return;T[verdict(k,NM).tier].push(k)});
 return h+Object.keys(T).map(t=>`<div class="tier t-${t}"><div class="tl"><b>${t}</b><span>${TIERS[t][0]}</span></div><div><p class="mut">${TIERS[t][1]} · ${T[t].length}</p><div class="tiles">${T[t].sort((a,b)=>I[b][2]-I[a][2]).map(k=>`<button class="tile" data-pick="${k}" title="${esc(I[k][0])}">${ic('i',k)}${haveOf(k)?`<i>${haveOf(k)}</i>`:''}</button>`).join('')||'<span class="mut">Nada por acá.</span>'}</div></div></div>`).join('')}
-function render(){head();$('#app').innerHTML=S.tab==='obj'?obj():S.tab==='plan'?plan():S.tab==='craft'?craft():S.tab==='dec'?dec():eq()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-view],[data-sub],[data-rm],[data-flt],[data-pick]');if(!t)return;const d=t.dataset;if(d.rm!==undefined)((S.p[S.view]||S.p[0]).targets||[]).splice(+d.rm,1);if(d.flt!==undefined)S.flt=d.flt;if(d.pick){S.vd=d.pick;setTimeout(()=>{const e=document.querySelector('#vd');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth'})},0)}if(d.tab)S.tab=d.tab;if(d.view)S.view=+d.view;if(d.sub)S.sub=d.sub;save();render()});
+const WT=new Set(['Assault Rifle','SMG','Pistol','Shotgun','Battle Rifle','Sniper Rifle','LMG','Hand Cannon','Blueprint','Key']);
+function raid(){const NM=Object.fromEntries(needs().map(o=>[o.id,o])),fm=x=>Math.round(x).toLocaleString('es-AR'),
+M={kg:['Valor por kg',it=>it[13]>0?it[2]/it[13]:0,x=>fm(x)+' /kg'],slot:['Valor por slot',it=>it[2]*(it[14]||1),x=>fm(x)+' /slot'],sell:['Precio de venta',it=>it[2],x=>fm(x)]},m=M[S.rk]||M.kg;
+let h=viewSeg()+'<h2>Qué levantar en raid</h2><p class="sub">Qué ítems rinden más por el lugar y el peso que ocupan, para decidir qué llevarte cuando la mochila se llena. Usa el precio de venta, sin contar reciclaje, y deja afuera armas, planos y llaves.</p>';
+h+=`<div class="seg">${Object.entries(M).map(([k,v])=>`<button data-rk="${k}" class="${S.rk===k?'on':''}">${v[0]}</button>`).join('')}</div><div class="seg"><button data-nd="${S.nd?0:1}" class="${S.nd?'on':''}">Solo lo que me falta</button></div>`;
+const L=Object.keys(I).filter(k=>I[k][2]>0&&!WT.has(I[k][3])&&!(S.nd&&!(NM[k]&&NM[k].need>NM[k].have))).map(k=>[k,m[1](I[k])]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,60);
+h+=L.length?L.map(([k,x],n)=>{const it=I[k],o=NM[k],f=o&&o.need>o.have;return `<div class="row"><span class="q mut">${n+1}</span>${ic('i',k)}<div class="t"><b>${esc(it[0])}</b>${f?`<span class="chip">te faltan ${o.need-o.have}</span>`:''}<br><small>Vale ${it[2]} · ${it[13]||'?'} kg · pila de ${it[14]||1}</small></div><span class="q">${m[2](x)}</span></div>`}).join(''):'<div class="empty">No hay ítems con este filtro. Marcá metas en Objetivos o apagá “Solo lo que me falta”.</div>';
+return h+'<p class="sub">Peso y tamaño de pila vienen de los datos del juego. Los ítems sin peso no aparecen en “por kg”.</p>'}
+function render(){head();$('#app').innerHTML=S.tab==='obj'?obj():S.tab==='plan'?plan():S.tab==='craft'?craft():S.tab==='dec'?dec():S.tab==='raid'?raid():eq()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-view],[data-sub],[data-rm],[data-flt],[data-pick],[data-rk],[data-nd]');if(!t)return;const d=t.dataset;if(d.rm!==undefined)((S.p[S.view]||S.p[0]).targets||[]).splice(+d.rm,1);if(d.flt!==undefined)S.flt=d.flt;if(d.rk)S.rk=d.rk;if(d.nd!==undefined)S.nd=d.nd==='1';if(d.pick){S.vd=d.pick;setTimeout(()=>{const e=document.querySelector('#vd');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth'})},0)}if(d.tab)S.tab=d.tab;if(d.view)S.view=+d.view;if(d.sub)S.sub=d.sub;save();render()});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,P=S.p[S.view]||S.p[0];
 if(d.name!==undefined)S.names[+d.name]=t.value||('Jugador '+(+d.name+1));
 else if(d.meta)P.act[d.meta]=t.checked;else if(d.dn){P.done[d.dn]=t.checked;if(t.checked)P.act[d.dn]=false}
