@@ -21,3 +21,5 @@ La pestaña “Guardar o vender” recomienda, con las cuentas a la vista, qué 
 
 ## Sobrantes y qué levantar
 En “Guardar o vender”, si tenés más de lo que piden tus metas pendientes (con un colchón para los materiales muy usados), la app te dice cuánto guardar y qué hacer con el resto. “Qué levantar” rankea los ítems por valor por kg, por slot o precio de venta.
+
+El reciclaje cuenta al doble los materiales que te faltan para tus metas o que se usan en muchas recetas, así que los ítems de tipo “Recyclable” suelen caer en Reciclar. Si ya tenés de sobra, deja de contarlos al doble.

@@ -63,7 +63,8 @@ def main():
         items[k] = [es(d['name']), d.get('rarity', ''), d.get('value', 0) or 0, d.get('type', ''), d.get('foundIn') or '',
                     d.get('recyclesInto') or {}, d.get('recipe') or None, d.get('craftBench') or None,
                     d.get('stationLevelRequired') or 0, 1 if d.get('blueprintLocked') else 0,
-                    d.get('salvagesInto') or None, 1 if d.get('questItem') else 0, d.get('upgradeCost') or None]
+                    d.get('salvagesInto') or None, 1 if d.get('questItem') else 0, d.get('upgradeCost') or None,
+                    d.get('weightKg') or 0, d.get('stackSize') or 1]
         if f'images/items/{k}.png' in paths:
             want['i'][k] = f'images/items/{k}.png'
     hide = [{'id': d['id'], 'name': es(d['name']), 'levels': [

@@ -80,7 +80,9 @@ if(it[3]==='Blueprint'){w.push('Es un plano: usalo para aprender la receta antes
 if(pen.length){w.push('Lo piden más adelante: '+L(pen)+'. Si no tenés apuro, guardalo.');return{t:'keep',tier:'A',why:w}}
 if(cu>=3){w.push('Es ingrediente de '+cu+' recetas o mejoras.');return{t:'keep',tier:'A',why:w}}
 if(outN.length){w.push('Al reciclarlo obtenés '+esc(outN.map(nm).join(', '))+', que te falta para tus metas.');return{t:'recycle',tier:'B',why:w}}
-if(R>0&&R>v*1.15){w.push('Reciclarlo rinde ~'+R+' en materiales, más que los '+v+' de venderlo.');return{t:'recycle',tier:'B',why:w}}
+const cu_=o=>(craftUse[o]||[]).length+(upgUse[o]||[]).length,sc=o=>haveOf(o)<pendNeed(o)*1.5+(cu_(o)>=3?50:0),
+Re=Object.entries(rc).reduce((x,[o,q])=>x+(I[o]?I[o][2]:0)*q*(sc(o)?2:1),0),sm=Object.keys(rc).filter(sc).map(nm);
+if(Re>0&&Re>v*1.15){w.push(sm.length?'Reciclarlo te da materiales que te faltan ('+esc(sm.slice(0,3).join(', '))+'). Contándolos al doble, rinde ~'+Re+' contra '+v+' de venderlo.':'Reciclarlo rinde ~'+R+' en materiales, más que los '+v+' de venderlo.');return{t:'recycle',tier:'B',why:w}}
 w.push(v>0?'Vendido paga '+v+'.'+(R?' Reciclarlo rinde ~'+R+', no mejora.':''):'No tiene valor ni se recicla: vendelo o ignoralo.');
 if(cu)w.push('Ojo: también sirve para '+cu+' receta(s) o mejora(s), por si te falta.');
 return{t:'sell',tier:'C',why:w}}
