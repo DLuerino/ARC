@@ -5,7 +5,7 @@ Es un sitio estático (HTML, CSS y JS sin build), así que funciona tal cual en 
 
 ## Primera vez
 1. `pip install pillow`
-2. `python tools/build_data.py` (baja los datos y las imágenes a `data/` e `img/`)
+2. `python tools/build_data.py` (baja los datos y las imágenes a `data/` e `img/`; usa la API de ARC Tracker y, de respaldo, el repo RaidTheory)
 3. Probar en local: `python -m http.server 8000` y abrir http://localhost:8000
 
 ## Subir a GitHub Pages
@@ -23,3 +23,8 @@ La pestaña “Guardar o vender” recomienda, con las cuentas a la vista, qué 
 En “Guardar o vender”, si tenés más de lo que piden tus metas pendientes (con un colchón para los materiales muy usados), la app te dice cuánto guardar y qué hacer con el resto. “Qué levantar” rankea los ítems por valor por kg, por slot o precio de venta.
 
 El reciclaje cuenta al doble los materiales que te faltan para tus metas o que se usan en muchas recetas, así que los ítems de tipo “Recyclable” suelen caer en Reciclar. Si ya tenés de sobra, deja de contarlos al doble.
+
+## Actualización automática
+`.github/workflows/actualizar-datos.yml` corre todos los días: vuelve a bajar los datos y, si hay ítems o cambios nuevos, los sube solo al repo (y GitHub Pages se republica).
+Para que funcione: en el repo, Settings, Actions, General, Workflow permissions: “Read and write permissions”. También se puede correr a mano desde la pestaña Actions.
+GitHub pausa los workflows programados si el repo pasa 60 días sin actividad. Para reactivarlo, corré el workflow a mano una vez.
