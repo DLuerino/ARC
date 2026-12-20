@@ -28,3 +28,6 @@ El reciclaje cuenta al doble los materiales que te faltan para tus metas o que s
 `.github/workflows/actualizar-datos.yml` corre todos los días: vuelve a bajar los datos y, si hay ítems o cambios nuevos, los sube solo al repo (y GitHub Pages se republica).
 Para que funcione: en el repo, Settings, Actions, General, Workflow permissions: “Read and write permissions”. También se puede correr a mano desde la pestaña Actions.
 GitHub pausa los workflows programados si el repo pasa 60 días sin actividad. Para reactivarlo, corré el workflow a mano una vez.
+
+## Alijo
+La pestaña “Alijo” sirve para cargar lo que tenés: buscador por nombre, botones − / + / +10, filtros por tipo, rareza y “lo que me falta”, y orden por recientes, A–Z, cantidad, valor, rareza o tipo. Lo último que tocás queda arriba.

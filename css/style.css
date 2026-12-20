@@ -80,3 +80,14 @@ main{padding:18px 14px 40px}
 .tile i{position:absolute;right:2px;bottom:2px;font:700 12px Barlow,sans-serif;font-style:normal;background:var(--bg);padding:0 4px;border-radius:3px}
 @media (max-width:860px){.tier{grid-template-columns:1fr}.tl{grid-template-columns:auto 1fr;align-items:center;gap:10px}.tl b{font-size:44px}}
 .vd-big.sm{font-size:26px;text-align:right;max-width:11em}
+.sticky{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 4px;margin:0 -4px;padding-left:4px;padding-right:4px}
+.sticky>input{width:100%;margin-bottom:8px}
+.filters{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 6px}
+.filters .seg{margin:0}
+.filters label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:14px}
+.row.dim{opacity:.55}
+.chip.need{color:var(--acc);border-color:var(--acc)}
+.step{display:flex;gap:4px;align-items:center}
+.step button{min-width:38px;height:38px;padding:0 8px;font-weight:700;font-size:17px}
+.step input{width:4.6em;height:38px;text-align:center}
+@media (max-width:860px){.sticky{top:0}}

@@ -3,7 +3,7 @@ fetch('data/game.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
 const I=D.items,RAR={Common:'Común',Uncommon:'Poco común',Rare:'Raro',Epic:'Épico',Legendary:'Legendario'};
 const nm=id=>I[id]?I[id][0]:id, $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S={names:['Yo','Amigo'],p:[{done:{},act:{},have:{}},{done:{},act:{},have:{}}],view:0,map:'dam_battlegrounds',tab:'obj',sub:'h',slots:['','','','','',''],L:2000,P:50,flt:'all',q:'',vd:'',rk:'kg',nd:false};
+let S={names:['Yo','Amigo'],p:[{done:{},act:{},have:{}},{done:{},act:{},have:{}}],view:0,map:'dam_battlegrounds',tab:'obj',sub:'h',slots:['','','','','',''],L:2000,P:50,flt:'all',q:'',vd:'',rk:'kg',nd:false,sq:'',sc:'mine',sort:'rec',ft:'',fr:'',fn:false};
 try{const r=localStorage.getItem('arcduo');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('arcduo',JSON.stringify(S))}catch(e){}};
 const goals=[];
@@ -13,7 +13,7 @@ D.quests.forEach(q=>{if(q.req.length)goals.push({k:'q:'+q.id,g:'q',label:q.name,
 const who=()=>S.view===2?[0,1]:[S.view];
 function needs(){const m={};who().forEach(i=>{const P=S.p[i];goals.forEach(g=>{if(P.act[g.k]&&!P.done[g.k])g.req.forEach(([id,q])=>{const o=m[id]||(m[id]={id,need:0,have:0,for:[]});o.need+=q;if(!o.for.includes(g.label))o.for.push(g.label)})});(P.targets||[]).forEach(t=>Object.entries(I[t.id][6]||{}).forEach(([id,q])=>{const o=m[id]||(m[id]={id,need:0,have:0,for:[]});o.need+=q*t.q;const l='Craftear '+I[t.id][0];if(!o.for.includes(l))o.for.push(l)}));});
 Object.values(m).forEach(o=>who().forEach(i=>o.have+=+S.p[i].have[o.id]||0));return Object.values(m).sort((a,b)=>nm(a.id).localeCompare(nm(b.id)))}
-const tabs={obj:'Objetivos',plan:'Planificador',craft:'Crafteo',dec:'Guardar o vender',raid:'Qué levantar',eq:'Equipo'};
+const tabs={obj:'Objetivos',plan:'Planificador',alijo:'Alijo',craft:'Crafteo',dec:'Guardar o vender',raid:'Qué levantar',eq:'Equipo'};
 function head(){$('#names').innerHTML=S.names.map((n,i)=>`<input type="text" aria-label="Nombre ${i+1}" value="${esc(n)}" data-name="${i}">`).join('');
 $('#nav').innerHTML=Object.entries(tabs).map(([k,v])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${v}</button>`).join('')}
 const viewSeg=()=>`<div class="seg" role="group" aria-label="Ver de quién">${[0,1,2].map(i=>`<button data-view="${i}" class="${S.view===i?'on':''}">${i<2?esc(S.names[i]):'Los dos'}</button>`).join('')}</div>`;
@@ -53,9 +53,7 @@ if(!ed)h+='<p class="sub">Estás viendo a los dos juntos: se suman los alijos. P
 h+='<h2>Qué querés craftear</h2><p class="sub">Elegí un ítem con receta. Ves qué te falta y dónde conseguirlo, y lo que falte pasa a la lista de farmeo.</p>';
 if(ed){h+=`<input type="text" list="dc" placeholder="Buscá un ítem con receta" data-tgt style="width:100%"><datalist id="dc">${cr.map(k=>`<option value="${esc(I[k][0])}">`).join('')}</datalist>`;
 h+=T.map((t,n)=>{const it=I[t.id];return `<div class="card"><div class="tg">${ic('i',t.id,1)}<div style="flex:1"><b>${esc(it[0])}</b><br><small>${esc(bench(it))}</small></div><label class="chk">cantidad <input type="number" min="1" value="${t.q}" data-tq="${n}"></label><button data-rm="${n}">Quitar</button></div>`+Object.entries(it[6]).map(([id,q])=>{const need=q*t.q,hv=haveOf(id),left=Math.max(0,need-hv);return `<div class="row">${ic('i',id)}<div class="t"><b class="${left?'':'ok'}">${esc(nm(id))}</b> <small>necesitás ${need}</small>${left?`<br><small>${where(id)}</small>`:''}</div><span class="q ${left?'bad':'ok'}">${left?'faltan '+left:'listo'}</span><label class="chk">tengo <input type="number" min="0" value="${hv}" data-have="${id}"></label></div>`}).join('')+'</div>'}).join('');
-h+='<h2>Mi alijo</h2><p class="sub">Cargá lo que tenés. Es el mismo conteo que el “tengo” de Objetivos.</p>'+`<input type="text" list="da" placeholder="Agregar un ítem al alijo" data-add style="width:100%"><datalist id="da">${K.map(k=>`<option value="${esc(I[k][0])}">`).join('')}</datalist>`;
-const own=K.filter(k=>+P.have[k]>0).sort((a,b)=>I[a][0].localeCompare(I[b][0]));
-h+=own.length?own.map(k=>`<div class="row">${ic('i',k)}<div class="t"><b>${esc(I[k][0])}</b></div><input type="number" min="0" value="${P.have[k]}" data-have="${k}" aria-label="Cantidad de ${esc(I[k][0])}"></div>`).join(''):'<div class="empty" style="margin-top:10px">Todavía no cargaste nada. Agregá ítems arriba y el resto se calcula solo.</div>'}
+h+='<p class="sub">El alijo se carga en la pestaña Alijo.</p>'}
 const now=cr.map(k=>[k,Math.min(...Object.entries(I[k][6]).map(([id,q])=>Math.floor(haveOf(id)/q)))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,30);
 h+='<h2>Con tu alijo ya podés craftear</h2>'+(now.length?'<p class="sub">Cuenta solo materiales: revisá si tenés el plano y el nivel del banco.</p>'+now.map(([k,c])=>`<div class="row">${ic('i',k)}<div class="t"><b>${esc(I[k][0])}</b><br><small>${esc(bench(I[k]))}</small></div><span class="q ok">×${c}</span></div>`).join(''):'<div class="empty">Cuando cargues materiales, acá aparece lo que ya alcanza para craftear.</div>');
 return h}
@@ -105,17 +103,41 @@ h+=`<div class="seg">${Object.entries(M).map(([k,v])=>`<button data-rk="${k}" cl
 const L=Object.keys(I).filter(k=>I[k][2]>0&&!WT.has(I[k][3])&&!(S.nd&&!(NM[k]&&NM[k].need>NM[k].have))).map(k=>[k,m[1](I[k])]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,60);
 h+=L.length?L.map(([k,x],n)=>{const it=I[k],o=NM[k],f=o&&o.need>o.have;return `<div class="row"><span class="q mut">${n+1}</span>${ic('i',k)}<div class="t"><b>${esc(it[0])}</b>${f?`<span class="chip">te faltan ${o.need-o.have}</span>`:''}<br><small>Vale ${it[2]} · ${it[13]||'?'} kg · pila de ${it[14]||1}</small></div><span class="q">${m[2](x)}</span></div>`}).join(''):'<div class="empty">No hay ítems con este filtro. Marcá metas en Objetivos o apagá “Solo lo que me falta”.</div>';
 return h+'<p class="sub">Peso y tamaño de pila vienen de los datos del juego. Los ítems sin peso no aparecen en “por kg”.</p>'}
-function render(){head();$('#app').innerHTML=S.tab==='obj'?obj():S.tab==='plan'?plan():S.tab==='craft'?craft():S.tab==='dec'?dec():S.tab==='raid'?raid():eq()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-view],[data-sub],[data-rm],[data-flt],[data-pick],[data-rk],[data-nd]');if(!t)return;const d=t.dataset;if(d.rm!==undefined)((S.p[S.view]||S.p[0]).targets||[]).splice(+d.rm,1);if(d.flt!==undefined)S.flt=d.flt;if(d.rk)S.rk=d.rk;if(d.nd!==undefined)S.nd=d.nd==='1';if(d.pick){S.vd=d.pick;setTimeout(()=>{const e=document.querySelector('#vd');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth'})},0)}if(d.tab)S.tab=d.tab;if(d.view)S.view=+d.view;if(d.sub)S.sub=d.sub;save();render()});
+
+const TYN={'Basic Material':'Material básico','Recyclable':'Reciclable','Topside Material':'Material de superficie','Refined Material':'Material refinado','Quick Use':'Uso rápido','Modification':'Modificación','Ammunition':'Munición','Augment':'Aumento','Shield':'Escudo','Key':'Llave','Blueprint':'Plano','Trinket':'Baratija','Nature':'Naturaleza','Misc':'Varios','Special':'Especial','Cosmetic':'Cosmético','Assault Rifle':'Fusil de asalto','SMG':'Subfusil','Pistol':'Pistola','Shotgun':'Escopeta','Battle Rifle':'Fusil de batalla','Sniper Rifle':'Fusil de francotirador','LMG':'Ametralladora ligera','Hand Cannon':'Cañón de mano'};
+const TYP=t=>TYN[t]||t,ROR=['Common','Uncommon','Rare','Epic','Legendary'];
+const SORTS={rec:'Recientes',az:'A–Z',qty:'Cantidad',val:'Valor total',rar:'Rareza',tipo:'Tipo'};
+const fmt=x=>Math.round(x).toLocaleString('es-AR');
+function stashSum(){const K=Object.keys(I).filter(k=>haveOf(k)>0);return `<b>${K.length}</b> ítems distintos · <b>${fmt(K.reduce((a,k)=>a+haveOf(k),0))}</b> unidades · valor <b>${fmt(K.reduce((a,k)=>a+haveOf(k)*I[k][2],0))}</b> · peso <b>${K.reduce((a,k)=>a+haveOf(k)*(I[k][13]||0),0).toFixed(1)}</b> kg`}
+function stashList(ed){const q=S.sq.trim().toLowerCase(),all=S.sc==='all'||q,NMp=Object.fromEntries(needs().map(o=>[o.id,o])),tc=k=>Math.max(0,...who().map(i=>(S.p[i].touch||{})[k]||0)),az=(a,b)=>I[a][0].localeCompare(I[b][0]);
+const SO={rec:(a,b)=>tc(b)-tc(a)||az(a,b),az,qty:(a,b)=>haveOf(b)-haveOf(a)||az(a,b),val:(a,b)=>haveOf(b)*I[b][2]-haveOf(a)*I[a][2]||az(a,b),rar:(a,b)=>ROR.indexOf(I[b][1])-ROR.indexOf(I[a][1])||az(a,b),tipo:(a,b)=>TYP(I[a][3]).localeCompare(TYP(I[b][3]))||az(a,b)};
+let L=Object.keys(I).filter(k=>(all||haveOf(k)>0)&&(!q||I[k][0].toLowerCase().includes(q))&&(!S.ft||I[k][3]===S.ft)&&(!S.fr||I[k][1]===S.fr)&&(!S.fn||(NMp[k]&&NMp[k].need>NMp[k].have))).sort(SO[S.sort]||SO.rec);
+const tot=L.length;if(all)L=L.slice(0,80);
+const row=k=>{const it=I[k],h=haveOf(k),o=NMp[k],f=o&&o.need>o.have;return `<div class="row${h?'':' dim'}">${ic('i',k)}<div class="t"><b>${esc(it[0])}</b><span class="chip">${RAR[it[1]]||esc(it[1])}</span><span class="chip">${esc(TYP(it[3]))}</span>${f?`<span class="chip need">te faltan ${o.need-o.have}</span>`:''}<br><small>Vale ${it[2]} · ${it[13]||'?'} kg c/u</small></div>`+(ed?`<div class="step"><button data-st="${k}" data-d="-1" aria-label="Restar 1">−</button><input type="number" min="0" value="${h}" data-hv="${k}" aria-label="Cantidad de ${esc(it[0])}"><button data-st="${k}" data-d="1" aria-label="Sumar 1">+</button><button data-st="${k}" data-d="10" aria-label="Sumar 10">+10</button></div>`:`<span class="q">${h}</span>`)+'</div>'};
+return (L.map(row).join('')||`<div class="empty">${all?'Ningún ítem coincide con la búsqueda y los filtros.':'Todavía no cargaste nada, o los filtros no dejan ver nada. Escribí un nombre arriba para buscar y sumar ítems.'}</div>`)+(tot>L.length?`<p class="sub">Mostrando ${L.length} de ${tot}. Afiná la búsqueda o usá los filtros.</p>`:'')}
+function stashRefresh(){const l=document.querySelector('#stl');if(l)l.innerHTML=stashList(S.view<2)}
+function setHave(id,n,el){const P=S.p[S.view<2?S.view:0];P.have[id]=n;(P.touch=P.touch||{})[id]=Date.now();save();const r=el&&el.closest?el.closest('.row'):null;if(r){const x=r.querySelector('input[type=number]');if(x)x.value=n;r.classList.toggle('dim',!n)}const s=document.querySelector('#sts');if(s)s.innerHTML=stashSum()}
+function alijo(){const ed=S.view<2,types=[...new Set(Object.values(I).map(v=>v[3]))].sort((a,b)=>TYP(a).localeCompare(TYP(b))),rars=ROR.filter(r=>Object.values(I).some(v=>v[1]===r));
+let h=viewSeg()+'<h2>Alijo</h2><p class="sub">Buscá un ítem por nombre y tocá + para sumarlo. Lo último que tocás queda arriba, así no tenés que andar buscándolo.</p>';
+if(!ed)h+='<p class="sub">Estás viendo a los dos juntos. Elegí a una persona para editar.</p>';
+h+=`<div id="sts" class="card">${stashSum()}</div><div class="sticky"><input type="text" id="stq" placeholder="Buscar para agregar o editar un ítem" value="${esc(S.sq)}" data-sq autocomplete="off"><div class="filters"><div class="seg">${[['mine','Mi alijo'],['all','Todos los ítems']].map(([k,l])=>`<button data-sc="${k}" class="${S.sc===k?'on':''}">${l}</button>`).join('')}</div><label>Orden <select data-sort>${Object.entries(SORTS).map(([k,l])=>`<option value="${k}" ${S.sort===k?'selected':''}>${l}</option>`).join('')}</select></label><label>Tipo <select data-ft><option value="">Todos</option>${types.map(t=>`<option value="${esc(t)}" ${S.ft===t?'selected':''}>${esc(TYP(t))}</option>`).join('')}</select></label><label>Rareza <select data-fr><option value="">Todas</option>${rars.map(r=>`<option value="${r}" ${S.fr===r?'selected':''}>${RAR[r]}</option>`).join('')}</select></label><label class="chk"><input type="checkbox" data-fn ${S.fn?'checked':''}>Solo lo que me falta</label></div></div><div id="stl">${stashList(ed)}</div>`;
+return h+(ed?'<p><button data-clear>Vaciar mi alijo</button></p>':'')}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sq!==undefined){S.sq=t.value;save();stashRefresh()}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-st]');if(!b)return;const id=b.dataset.st;setHave(id,Math.max(0,(+S.p[S.view<2?S.view:0].have[id]||0)+(+b.dataset.d)),b)});
+function render(){head();$('#app').innerHTML=S.tab==='obj'?obj():S.tab==='plan'?plan():S.tab==='alijo'?alijo():S.tab==='craft'?craft():S.tab==='dec'?dec():S.tab==='raid'?raid():eq()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-view],[data-sub],[data-rm],[data-flt],[data-pick],[data-rk],[data-nd],[data-sc],[data-clear]');if(!t)return;const d=t.dataset;if(d.rm!==undefined)((S.p[S.view]||S.p[0]).targets||[]).splice(+d.rm,1);if(d.flt!==undefined)S.flt=d.flt;if(d.rk)S.rk=d.rk;if(d.sc)S.sc=d.sc;if(d.clear!==undefined&&confirm('¿Vaciar todo el alijo de “'+S.names[S.view<2?S.view:0]+'”?')){const Q=S.p[S.view<2?S.view:0];Q.have={};Q.touch={}}if(d.nd!==undefined)S.nd=d.nd==='1';if(d.pick){S.vd=d.pick;setTimeout(()=>{const e=document.querySelector('#vd');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth'})},0)}if(d.tab)S.tab=d.tab;if(d.view)S.view=+d.view;if(d.sub)S.sub=d.sub;save();render()});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,P=S.p[S.view]||S.p[0];
+if(d.hv!==undefined){setHave(d.hv,Math.max(0,+t.value||0),t);return}
+if(d.sq!==undefined)return;
 if(d.name!==undefined)S.names[+d.name]=t.value||('Jugador '+(+d.name+1));
 else if(d.meta)P.act[d.meta]=t.checked;else if(d.dn){P.done[d.dn]=t.checked;if(t.checked)P.act[d.dn]=false}
-else if(d.have!==undefined)P.have[d.have]=Math.max(0,+t.value||0);
+else if(d.have!==undefined){P.have[d.have]=Math.max(0,+t.value||0);(P.touch=P.touch||{})[d.have]=Date.now()}
 else if(d.tgt!==undefined){const id=byName(t.value,1);if(id)(P.targets=P.targets||[]).push({id,q:1})}
 else if(d.tq!==undefined)P.targets[+d.tq].q=Math.max(1,+t.value||1);
 else if(d.add!==undefined){const id=byName(t.value);if(id&&!P.have[id])P.have[id]=1}
 else if(d.vd!==undefined){const id=byName(t.value);if(id)S.vd=id}
 else if(d.q!==undefined)S.q=t.value;
+else if(d.sort!==undefined)S.sort=t.value;else if(d.ft!==undefined)S.ft=t.value;else if(d.fr!==undefined)S.fr=t.value;else if(d.fn!==undefined)S.fn=t.checked;
 else if(d.map!==undefined)S.map=t.value;else if(d.slot!==undefined)S.slots[+d.slot]=t.value;
 else if(d.l!==undefined)S.L=t.value;else if(d.p!==undefined)S.P=Math.min(100,Math.max(0,+t.value||0));
 save();render()});
