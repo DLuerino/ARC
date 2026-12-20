@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Baja los datos de ARC Raiders (RaidTheory/arcraiders-data) y genera data/game.json y img/*.webp.
-Uso: pip install pillow && python tools/build_data.py"""
-import io, json, subprocess, sys, tempfile, time, urllib.request
+"""Genera data/game.json e img/ con los datos de ARC Raiders.
+Fuentes: la API pública de ARC Tracker (la más fresca) y el repo RaidTheory/arcraiders-data
+(respaldo, y además aporta ARCs, mapas y trueques). Si una falla, sigue con la otra.
+Uso: pip install pillow && python tools/build_data.py [carpeta de un clon local del repo]"""
+import io, json, re, subprocess, sys, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime
 from pathlib import Path
 try:
     from PIL import Image
@@ -12,9 +15,12 @@ except ImportError:
 BRANCH = 'main'
 REPO = 'RaidTheory/arcraiders-data'
 RAW = f'https://raw.githubusercontent.com/{REPO}/{BRANCH}/'
+API = 'https://arctracker.io/api/'
+CDN = 'https://cdn.arctracker.io/items/v2/'
 ROOT = Path(__file__).resolve().parent.parent
 WS = {'weapon_bench': 'gunsmith', 'equipment_bench': 'gearbench', 'explosives_bench': 'explosives',
       'med_station': 'medical', 'refiner': 'refiner', 'utility_bench': 'utility'}
+EMPTY = (None, '', {}, [], 0)
 
 
 def get(url, tries=3):
@@ -27,12 +33,102 @@ def get(url, tries=3):
 
 
 def es(n):
-    return n.get('es') or n.get('en')
+    if isinstance(n, dict):
+        return n.get('es') or n.get('en') or next(iter(n.values()), '')
+    return str(n or '')
+
+
+def pick(d, *keys, default=None):
+    for k in keys:
+        if k in d and d[k] is not None:
+            return d[k]
+    return default
+
+
+def qmap(x):
+    """Acepta {id: cantidad} o [{itemId, quantity}] y devuelve {id: cantidad}."""
+    out = {}
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if isinstance(v, (int, float)):
+                out[k] = int(v)
+    elif isinstance(x, list):
+        for e in x:
+            if isinstance(e, dict):
+                i = pick(e, 'itemId', 'id')
+                if i:
+                    out[i] = int(pick(e, 'quantity', 'qty', 'amount', default=1))
+    return out
+
+
+def reqs(x):
+    return [[k, v] for k, v in qmap(x).items()]
+
+
+def rows(x):
+    """Saca la lista de objetos de una respuesta de la API, venga como venga envuelta."""
+    if isinstance(x, list):
+        return x
+    if isinstance(x, dict):
+        if isinstance(x.get('data'), (dict, list)):
+            return rows(x['data'])
+        for v in x.values():
+            if isinstance(v, list) and v and isinstance(v[0], dict):
+                return v
+        vs = list(x.values())
+        if vs and all(isinstance(v, dict) for v in vs):
+            return [dict(v, id=v.get('id', k)) for k, v in x.items()]
+    raise ValueError('formato inesperado')
+
+
+def ts(x):
+    if isinstance(x, (int, float)):
+        return x / 1000 if x > 1e11 else x
+    try:
+        return datetime.fromisoformat(str(x).replace('Z', '+00:00')).timestamp()
+    except Exception:
+        return 0
+
+
+def norm_item(d):
+    f = pick(d, 'foundIn', default='')
+    return [es(d.get('name')), pick(d, 'rarity', default=''), pick(d, 'value', 'sellValue', default=0) or 0,
+            pick(d, 'type', 'category', default=''), ', '.join(f) if isinstance(f, list) else f,
+            qmap(d.get('recyclesInto')), qmap(d.get('recipe')) or None, d.get('craftBench') or None,
+            pick(d, 'stationLevelRequired', default=0) or 0, 1 if d.get('blueprintLocked') else 0,
+            qmap(d.get('salvagesInto')) or None, 1 if d.get('questItem') else 0, qmap(d.get('upgradeCost')) or None,
+            pick(d, 'weightKg', 'weight', default=0) or 0, pick(d, 'stackSize', 'stack', default=1) or 1]
+
+
+def merge(base, new):
+    """La API manda, pero si trae un campo vacío se queda el del repo."""
+    return [b if b not in EMPTY else a for a, b in zip(base, new)]
+
+
+def norm_hideout(d):
+    return {'id': d['id'], 'name': es(d.get('name')), 'levels': [
+        {'l': pick(l, 'level', 'l', default=0), 'req': reqs(pick(l, 'requirementItemIds', 'requirements'))}
+        for l in d.get('levels', [])]}
+
+
+def norm_project(d):
+    return {'id': d['id'], 'name': es(d.get('name')), 'phases': [
+        {'n': pick(f, 'phase', 'n', default=0), 'req': reqs(pick(f, 'requirementItemIds', 'requirements'))}
+        for f in d.get('phases', [])]}
+
+
+def active(ps):
+    """Solo proyectos vigentes: con fechas si las hay; si no, la última expedición."""
+    ps = [p for p in ps if not p.get('disabled')]
+    if any(p.get('endDate') for p in ps):
+        return [p for p in ps if not p.get('endDate') or ts(p['endDate']) > time.time()]
+    season = lambda p: int((re.search(r'_s(\d+)$', p['id']) or [0, -1])[1])
+    top = max([season(p) for p in ps] or [-1])
+    return [p for p in ps if season(p) in (-1, top)]
 
 
 def source():
-    """Devuelve (paths, leer). Usa la API de GitHub y, si falla, un git clone parcial.
-    Con un argumento (carpeta de un clon local del repo de datos) lee de ahí."""
+    """Devuelve (paths, leer) del repo de datos: API/raw de GitHub, o git clone parcial si falla."""
     local = sys.argv[1] if len(sys.argv) > 1 else None
     if not local:
         try:
@@ -41,76 +137,118 @@ def source():
         except Exception:
             print('La API de GitHub no respondió: uso git clone parcial...')
             local = tempfile.mkdtemp()
-            git = ['git', '-C', local]
             subprocess.run(['git', 'clone', '--depth', '1', '--filter=blob:none', '--sparse', f'https://github.com/{REPO}.git', local], check=True)
-            subprocess.run(git + ['sparse-checkout', 'set', 'items', 'hideout', 'quests', 'images/items', 'images/bots', 'images/workshop'], check=True)
+            subprocess.run(['git', '-C', local, 'sparse-checkout', 'set', 'items', 'hideout', 'quests', 'images/items', 'images/bots', 'images/workshop'], check=True)
     base = Path(local)
     paths = {p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file() and '.git' not in p.relative_to(base).parts}
     return paths, lambda p: (base / p).read_bytes()
 
 
-def main():
-    print('Listando archivos del repo de datos...')
+def load_repo():
     paths, read = source()
     jf = sorted(p for p in paths if p.endswith('.json') and p.split('/')[0] in ('items', 'hideout', 'quests'))
     jf += ['bots.json', 'maps.json', 'trades.json', 'projects.json']
     with ThreadPoolExecutor(16) as ex:
         docs = dict(zip(jf, ex.map(lambda p: json.loads(read(p)), jf)))
     grp = lambda d: [docs[p] for p in jf if p.startswith(d + '/')]
-    items, want = {}, {'i': {}, 's': {}, 'b': {}}
-    for d in grp('items'):
-        k = d['id']
-        items[k] = [es(d['name']), d.get('rarity', ''), d.get('value', 0) or 0, d.get('type', ''), d.get('foundIn') or '',
-                    d.get('recyclesInto') or {}, d.get('recipe') or None, d.get('craftBench') or None,
-                    d.get('stationLevelRequired') or 0, 1 if d.get('blueprintLocked') else 0,
-                    d.get('salvagesInto') or None, 1 if d.get('questItem') else 0, d.get('upgradeCost') or None,
-                    d.get('weightKg') or 0, d.get('stackSize') or 1]
-        if f'images/items/{k}.png' in paths:
-            want['i'][k] = f'images/items/{k}.png'
-    hide = [{'id': d['id'], 'name': es(d['name']), 'levels': [
-        {'l': l['level'], 'req': [[r['itemId'], r['quantity']] for r in l.get('requirementItemIds', [])]} for l in d['levels']]}
-        for d in grp('hideout')]
-    wfiles = [p for p in paths if p.startswith('images/workshop/')]
-    for h in hide:
-        key = WS.get(h['id'], h['id'])
-        m = [p for p in wfiles if key in p.lower()]
-        if m:
-            want['s'][h['id']] = m[0]
-    maps = docs['maps.json']
+    return {'items': grp('items'), 'hideout': grp('hideout'), 'quests': grp('quests'), 'projects': docs['projects.json'],
+            'bots': docs['bots.json'], 'maps': docs['maps.json'], 'trades': docs['trades.json'], 'paths': paths, 'read': read}
+
+
+def load_api():
+    return {k: rows(json.loads(get(API + k))) for k in ('items', 'quests', 'hideout', 'projects')}
+
+
+def main():
+    repo = api = None
+    try:
+        repo = load_repo()
+        print('Repo RaidTheory: ok')
+    except Exception as e:
+        print('No pude leer el repo RaidTheory:', e)
+    try:
+        api = load_api()
+        if len(api['items']) < 100:
+            raise ValueError('trajo muy pocos ítems')
+        print('API de ARC Tracker: ok')
+    except Exception as e:
+        print(f'No pude usar la API de ARC Tracker ({e}): sigo solo con el repo.')
+        api = None
+    if not repo and not api:
+        sys.exit('No hay ninguna fuente disponible. Revisá tu conexión y volvé a probar.')
+
+    raw_items = {d['id']: d for s in (repo, api) if s for d in s['items'] if d.get('id')}
+    ri = {d['id']: norm_item(d) for d in repo['items'] if d.get('id')} if repo else {}
+    items = dict(ri)
+    for d in (api['items'] if api else []):
+        if d.get('id'):
+            n = norm_item(d)
+            items[d['id']] = merge(ri[d['id']], n) if d['id'] in ri else n
+    new = [k for k in items if k not in ri] if repo else []
+
+    maps = repo['maps'] if repo else []
     mname = {m['id']: m['name']['en'] for m in maps}
-    quests = []
-    for d in grp('quests'):
+
+    def union(key, norm, flt=lambda x: x):
+        out = {}
+        for s in (repo, api):
+            for d in (flt(s[key]) if s else []):
+                if d.get('id'):
+                    out[d['id']] = norm(d)
+        return list(out.values())
+
+    def norm_quest(d):
         mp = d.get('map')
-        quests.append({'id': d['id'], 'name': es(d['name']), 'trader': d['trader'],
-                       'map': ', '.join(mname.get(x, x) for x in mp) if isinstance(mp, list) else (mname.get(mp, mp) if mp else ''),
-                       'req': [[r['itemId'], r['quantity']] for r in d.get('requiredItemIds', [])]})
-    bots = []
-    for b in docs['bots.json']:
-        bots.append({**{k: b.get(k) for k in ('id', 'name', 'type', 'threat', 'maps', 'drops')}, 'weak': b.get('weakness', '')})
-        if f'images/bots/{b["id"]}.png' in paths:
-            want['b'][b['id']] = f'images/bots/{b["id"]}.png'
+        return {'id': d['id'], 'name': es(d.get('name')), 'trader': d.get('trader', ''),
+                'map': ', '.join(mname.get(x, x) for x in mp) if isinstance(mp, list) else (mname.get(mp, mp) if mp else ''),
+                'req': reqs(pick(d, 'requiredItemIds', 'requirements'))}
+
+    hide, quests, projects = union('hideout', norm_hideout), union('quests', norm_quest), union('projects', norm_project, active)
+    bots = [{**{k: b.get(k) for k in ('id', 'name', 'type', 'threat', 'maps', 'drops')}, 'weak': b.get('weakness', '')} for b in (repo['bots'] if repo else [])]
     trades = [[x['itemId'], x['trader'], x['cost']['itemId'], x['cost']['quantity']]
-              for x in docs['trades.json'] if isinstance(x.get('cost'), dict)]
-    projects = [{'id': d['id'], 'name': es(d['name']), 'phases': [
-        {'n': f['phase'], 'req': [[r['itemId'], r['quantity']] for r in f.get('requirementItemIds', [])]} for f in d['phases']]}
-        for d in docs['projects.json'] if not d.get('disabled') and (not d.get('endDate') or d['endDate'] > time.time())]
-    data = {'projects': projects, 'items': items, 'hideout': hide, 'quests': quests, 'bots': bots,
+              for x in (repo['trades'] if repo else []) if isinstance(x.get('cost'), dict)]
+    fuente = ' + '.join(n for n, s in (('ARC Tracker', api), ('RaidTheory', repo)) if s)
+    data = {'meta': {'fecha': date.today().isoformat(), 'fuente': fuente, 'items': len(items), 'nuevos': len(new)},
+            'projects': projects, 'items': items, 'hideout': hide, 'quests': quests, 'bots': bots,
             'maps': [{'id': m['id'], 'name': m['name']['en']} for m in maps], 'trades': trades}
     (ROOT / 'data').mkdir(exist_ok=True)
     (ROOT / 'data' / 'game.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f'Datos: {len(items)} ítems ({len(new)} que no estaban en el repo), {len(quests)} misiones, {len(projects)} proyectos vigentes. Fuente: {fuente}.')
+    if new:
+        print('Ítems nuevos:', ', '.join(items[k][0] for k in new[:12]) + ('…' if len(new) > 12 else ''))
 
-    jobs = [(t, k, p) for t, d in want.items() for k, p in d.items()]
+    # imágenes: del repo si están; si no, del CDN de ARC Tracker
+    jobs = []
+    paths = repo['paths'] if repo else set()
+    for k in items:
+        jobs.append(('i', k, f'images/items/{k}.png' if f'images/items/{k}.png' in paths else (pick(raw_items.get(k, {}), 'imageFilename') or CDN + k + '.png')))
+    wfiles = [p for p in paths if p.startswith('images/workshop/')]
+    for h in hide:
+        m = [p for p in wfiles if WS.get(h['id'], h['id']) in p.lower()]
+        if m:
+            jobs.append(('s', h['id'], m[0]))
+    for b in bots:
+        if f'images/bots/{b["id"]}.png' in paths:
+            jobs.append(('b', b['id'], f'images/bots/{b["id"]}.png'))
+
     def thumb(job):
         t, k, p = job
-        out = ROOT / 'img' / t
-        out.mkdir(parents=True, exist_ok=True)
-        im = Image.open(io.BytesIO(read(p))).convert('RGBA')
-        im.thumbnail((96, 96))
-        im.save(out / f'{k}.webp', 'WEBP', quality=78, method=4)
-    print(f'Bajando {len(jobs)} imágenes...')
+        out = ROOT / 'img' / t / f'{k}.webp'
+        if out.exists():
+            return True
+        try:
+            raw = repo['read'](p) if p in paths else get(p)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            im = Image.open(io.BytesIO(raw)).convert('RGBA')
+            im.thumbnail((96, 96))
+            im.save(out, 'WEBP', quality=78, method=4)
+            return True
+        except Exception:
+            return False
+    print(f'Revisando {len(jobs)} imágenes (las que ya están se saltean)...')
     with ThreadPoolExecutor(16) as ex:
-        list(ex.map(thumb, jobs))
-    print(f'Listo: {len(items)} ítems, {len(quests)} misiones, {len(jobs)} imágenes.')
+        ok = list(ex.map(thumb, jobs))
+    print(f'Imágenes listas: {sum(ok)} de {len(jobs)}. Las que faltan se ven sin ícono.')
 
 
 if __name__ == '__main__':

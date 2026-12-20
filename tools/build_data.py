@@ -65,20 +65,40 @@ def reqs(x):
     return [[k, v] for k, v in qmap(x).items()]
 
 
-def rows(x):
-    """Saca la lista de objetos de una respuesta de la API, venga como venga envuelta."""
-    if isinstance(x, list):
-        return x
+def shape(x, depth=0):
+    """Resumen corto de la forma de una respuesta, para diagnosticar."""
     if isinstance(x, dict):
-        if isinstance(x.get('data'), (dict, list)):
-            return rows(x['data'])
-        for v in x.values():
-            if isinstance(v, list) and v and isinstance(v[0], dict):
-                return v
-        vs = list(x.values())
-        if vs and all(isinstance(v, dict) for v in vs):
-            return [dict(v, id=v.get('id', k)) for k, v in x.items()]
-    raise ValueError('formato inesperado')
+        return '{' + ', '.join(f'{k}: ' + (shape(v, depth + 1) if depth < 1 else type(v).__name__) for k, v in list(x.items())[:6]) + '}'
+    if isinstance(x, list):
+        return f'lista[{len(x)}] de ' + (type(x[0]).__name__ if x else 'nada')
+    return type(x).__name__
+
+
+def rows(x):
+    """Busca en cualquier envoltorio la lista (o el dict de dicts) de objetos de la respuesta.
+    Si hay varias, elige la más superficial (así no confunde la lista de niveles con la de módulos)."""
+    found = []
+
+    def walk(v, depth=0):
+        if depth > 4:
+            return
+        if isinstance(v, list):
+            ds = [e for e in v if isinstance(e, dict)]
+            if ds and len(ds) >= len(v) * .8 and sum('id' in e for e in ds) >= len(ds) * .8:
+                found.append((depth, ds))
+            for e in v[:3]:
+                walk(e, depth + 1)
+        elif isinstance(v, dict):
+            vs = [e for e in v.values() if isinstance(e, dict)]
+            if vs and len(vs) >= len(v) * .8 and all(('name' in e or 'id' in e or 'levels' in e or 'phases' in e) for e in vs[:5]):
+                found.append((depth, [dict(e, id=e.get('id', k)) for k, e in v.items() if isinstance(e, dict)]))
+            for e in v.values():
+                walk(e, depth + 1)
+    walk(x)
+    if not found:
+        raise ValueError('formato inesperado: ' + shape(x))
+    top = min(f[0] for f in found)
+    return max((f[1] for f in found if f[0] == top), key=len)
 
 
 def ts(x):
@@ -156,7 +176,16 @@ def load_repo():
 
 
 def load_api():
-    return {k: rows(json.loads(get(API + k))) for k in ('items', 'quests', 'hideout', 'projects')}
+    out = {}
+    for k in ('items', 'quests', 'hideout', 'projects'):
+        try:
+            out[k] = rows(json.loads(get(API + k)))
+        except Exception as e:
+            print(f'  API {k}: {e}')
+    if len(out.get('items', [])) < 100:
+        raise ValueError('la API no trajo los ítems')
+    print('  API trajo: ' + ', '.join(f'{k} {len(v)}' for k, v in out.items()))
+    return out
 
 
 def main():
@@ -192,7 +221,7 @@ def main():
     def union(key, norm, flt=lambda x: x):
         out = {}
         for s in (repo, api):
-            for d in (flt(s[key]) if s else []):
+            for d in (flt(s.get(key, [])) if s else []):
                 if d.get('id'):
                     out[d['id']] = norm(d)
         return list(out.values())
