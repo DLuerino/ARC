@@ -31,3 +31,6 @@ GitHub pausa los workflows programados si el repo pasa 60 días sin actividad. P
 
 ## Alijo
 La pestaña “Alijo” sirve para cargar lo que tenés: buscador por nombre, botones − / + / +10, filtros por tipo, rareza y “lo que me falta”, y orden por recientes, A–Z, cantidad, valor, rareza o tipo. Lo último que tocás queda arriba.
+
+## Caché
+`index.html` pide `app.js` y `style.css` con un número de versión que cambia cada minuto, y `game.json` se revalida en cada carga. Así, después de subir cambios, el navegador no se queda con archivos viejos (GitHub Pages igual puede tardar unos minutos en publicar).

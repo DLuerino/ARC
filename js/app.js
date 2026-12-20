@@ -1,4 +1,4 @@
-fetch('data/game.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
+fetch('data/game.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(D=>{
 'use strict';const mt=document.querySelector('#meta');if(mt&&D.meta)mt.textContent=' Datos del '+D.meta.fecha+' ('+D.meta.fuente+').';
 const I=D.items,RAR={Common:'Común',Uncommon:'Poco común',Rare:'Raro',Epic:'Épico',Legendary:'Legendario'};
 const nm=id=>I[id]?I[id][0]:id, $=s=>document.querySelector(s);
